@@ -64,22 +64,43 @@ map.on('load',()=>{
   map.addLayer({id:'ov-f',type:'fill',source:'ov',paint:{'fill-color':['get','c'],'fill-opacity':.18}});
   map.addLayer({id:'ov-l',type:'line',source:'ov',paint:{'line-color':['get','c'],'line-width':1}});
   map.addLayer({id:'rt-l',type:'line',source:'rt',layout:{'line-join':'round','line-cap':'round'},paint:{'line-color':['get','c'],'line-width':['get','w'],'line-opacity':.9}});
-  ready=true;setOv();loadZones();
+  ready=true;setOv();addCar();loadZones();
 });
 map.on('click','rt-l',e=>sel(+e.features[0].properties.i));
 map.on('dragstart',()=>follow=false);
 map.on('moveend',()=>loadZones());
 
-/* Avatar de la voiture, posé à plat sur la carte */
-const ce=document.createElement('div');
-const car=new maplibregl.Marker({element:ce,rotationAlignment:'map',pitchAlignment:'map'});
-function updCar(){
-  const [w,h]={city:[20,36],sedan:[22,46],suv:[26,46],sport:[22,52]}[S.body];
-  const wh=y=>`<rect x="-3" y="${y}" width="5" height="10" rx="2" fill="${S.wheels}"/><rect x="${w-2}" y="${y}" width="5" height="10" rx="2" fill="${S.wheels}"/>`;
-  ce.style.cssText=`position:relative;width:${w+8}px;height:${h+8}px`;
-  ce.innerHTML=`<svg width="${w+8}" height="${h+8}" viewBox="-4 -4 ${w+8} ${h+8}">${wh(h*.12)}${wh(h*.68)}<rect width="${w}" height="${h}" rx="${w/2.5}" fill="${S.color}" stroke="#0004"/><rect x="${w*.14}" y="${h*.28}" width="${w*.72}" height="${h*.4}" rx="3" fill="${S.roof}"/><rect x="${w*.18}" y="${h*.16}" width="${w*.64}" height="${h*.1}" rx="2" fill="#9ad"/></svg><div class="acc">${S.acc}</div>`;
-  car.setRotation(head);
+/* Voiture en 3D : volumes dessinés sur la carte (carrosserie, vitres, toit, roues, feux) */
+const ce=document.createElement('div');ce.style.fontSize='22px';
+const car=new maplibregl.Marker({element:ce,offset:[0,-24]});
+const BODY={city:[3.6,1.7,.9,2,-.1,1.45],sedan:[4.7,1.85,.85,2.4,-.2,1.4],suv:[4.6,1.95,1.1,2.9,-.1,1.75],sport:[4.5,1.9,.7,1.8,-.3,1.2]};
+function addCar(){
+  map.addSource('car',{type:'geojson',data:fc([])});
+  map.addLayer({id:'car3d',type:'fill-extrusion',source:'car',paint:{'fill-extrusion-color':['get','c'],'fill-extrusion-base':['get','b'],'fill-extrusion-height':['get','h'],'fill-extrusion-vertical-gradient':true}});
+  drawCar();
 }
+function drawCar(){
+  if(!ready||!pos)return;
+  const [len,w,bh,cl,co,ch]=BODY[S.body]||BODY.sedan;
+  const la=pos[1]*Math.PI/180,mpp=78271.5*Math.cos(la)/Math.pow(2,map.getZoom()),f=44*mpp/len;
+  const hr=head*Math.PI/180,sn=Math.sin(hr),cs=Math.cos(hr),k=111320*Math.cos(la);
+  const pt=(x,y)=>[pos[0]+(x*cs+y*sn)*f/k,pos[1]+(-x*sn+y*cs)*f/111320];
+  const box=(x0,x1,y0,y1,b,h,c,r=.25)=>({type:'Feature',properties:{c,b:b*f,h:h*f},geometry:{type:'Polygon',coordinates:[[pt(x0+r,y0),pt(x1-r,y0),pt(x1,y0+r),pt(x1,y1-r),pt(x1-r,y1),pt(x0+r,y1),pt(x0,y1-r),pt(x0,y0+r),pt(x0+r,y0)]]}});
+  const hl=len/2,t=w/2,wy=len*.3,top=ch*.82;
+  const F=[
+    box(-t,t,-hl,hl,.25,bh,S.color,.35),
+    box(-t*.84,t*.84,co-cl/2,co+cl/2,bh,top,S.roof,.3),
+    box(-t*.7,t*.7,co-cl/2+.15,co+cl/2-.15,top,ch,S.color,.25)
+  ];
+  [-1,1].forEach(sx=>{
+    [-1,1].forEach(sy=>F.push(box(sx>0?t-.15:-t-.12,sx>0?t+.12:-t+.15,sy*wy-.38,sy*wy+.38,0,.6,S.wheels,.1)));
+    F.push(box(sx*t*.65-.22,sx*t*.65+.22,hl-.14,hl+.02,bh*.5,bh*.85,'#fff3b0',.03));
+    F.push(box(sx*t*.65-.22,sx*t*.65+.22,-hl-.02,-hl+.14,bh*.5,bh*.85,'#ff2d2d',.03));
+  });
+  map.getSource('car').setData(fc(F));
+}
+map.on('zoom',drawCar);
+function updCar(){ce.textContent=S.acc;drawCar()}
 updCar();
 
 /* Position GPS + kilométrage */
