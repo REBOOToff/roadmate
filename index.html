@@ -37,6 +37,7 @@ button{background:#ffb703;color:#1b2430;font-weight:600}
 <div id="routes" class="ui"></div>
 <div id="panel" class="ui"></div>
 <div id="tabs" class="ui"><button data-t="fuel">⛽</button><button data-t="inc">⚠️</button><button data-t="car">🚗</button><button id="mic">🎤</button><button id="tilt">3D</button><button id="loc">📍</button></div>
+<script>window.onerror=(m,s,l)=>{const b=document.getElementById('banner');b.textContent='Erreur : '+m+' (ligne '+l+')';b.style.display='block'}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
 <script>
 const $=s=>document.querySelector(s),P=$('#panel'),B=$('#banner');
@@ -90,7 +91,7 @@ navigator.geolocation.watchPosition(p=>{
   car.setLngLat(n).addTo(map);updCar();
   if(follow)map.easeTo({center:n,bearing:head,pitch:tilt,zoom:Math.max(map.getZoom(),16.5),duration:900});
   alerts();
-},()=>say('Position indisponible : autorisez la localisation dans Safari'),{enableHighAccuracy:true});
+},er=>say('Position indisponible (code '+er.code+') : vérifiez la localisation de Safari',8000),{enableHighAccuracy:true});
 $('#loc').onclick=()=>{follow=true;if(pos)map.easeTo({center:pos,bearing:head,pitch:tilt,zoom:17})};
 let mode=0;const MODES=['3D','2D','Sat'];
 $('#tilt').onclick=e=>{
